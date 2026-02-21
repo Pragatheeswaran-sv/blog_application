@@ -1,0 +1,21 @@
+from pydantic import BaseModel
+from uuid import UUID
+import uuid
+
+class Post_serializer(BaseModel):
+    id : UUID = uuid.uuid4
+    title : str
+    desc : str
+    user_id : UUID
+
+    class Config:
+        from_attributes = True
+
+class Post_response_serializer(BaseModel):
+    
+    title : str | None = None
+    desc : str | None = None
+    user_id : UUID | None = None
+
+    class Config:
+        from_attributes = True
