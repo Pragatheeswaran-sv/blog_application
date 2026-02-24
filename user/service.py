@@ -1,6 +1,5 @@
-import base64
 import shutil
-from .serializer import User_serializer, User_update_serializer
+from .serializer import User_serializer, User_update_serializer, User_response
 from .model import Users, Token
 from fastapi import Depends, UploadFile, status, Response, HTTPException
 from sqlalchemy.orm import Session
@@ -14,45 +13,21 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 def users_list(db, token):
     try:
-        print(token)
         token = db.query(Token).filter(Token.token == token).first()
         print(token.is_active)
         if not token.is_active:
-            return 'Token expire'
-        users = db.query(Users).all()
-        # print(users)
+            return Response(content = 'Token expire', status_code = status.HTTP_400_BAD_REQUEST)
+        users = db.query(Users).filter_by(is_active = True).all()
+        print(users)
         if len(users) > 0:
             return {
-                "message": "User list",
+                "message": "list of users",
                 "properties": users,
-                "status code" : 200
+                "status_code" : 200
             }
         return Response(content = 'No user exists', status_code = status.HTTP_400_BAD_REQUEST)
     except Exception as e:
         return Response(content= e, status_code = status.HTTP_400_BAD_REQUEST)
-
-# def add_user(user, db):
-#     try:
-        
-#         is_users =  db.query(Users).filter_by(email = user.email, number = user.number).first()
-#         print(user)
-#         if not is_users:
-#             new_user = Users(name=user.name, email=user.email, number = user.number, password = user.password)
-#             db.add(new_user)
-#             db.commit()
-#             db.refresh(new_user)
-#             db.close()
-#             return {
-#                 "message": "User created successfully",
-#                 "data": new_user,
-#                 'status code' : 200
-#             }
-#         return Response(content= 'User already exists', status_code = status.HTTP_400_BAD_REQUEST)
-#     except Exception as e:
-#         return Response(content= e, status_code = status.HTTP_400_BAD_REQUEST)
-
-
-
 
 def add_user(name, email, number, password, profile: UploadFile, db):
     try:
@@ -80,22 +55,24 @@ def add_user(name, email, number, password, profile: UploadFile, db):
         db.commit()
         db.refresh(new_user)
         db.close()
-
-        return {
-            "message": "User created successfully",
-            "data": new_user
+       
+        data = {
+            'id': new_user.id,
+            'name': new_user.name,
+            'email': new_user.email,
+            'number': new_user.number,
+            'profile' : new_user.profile
         }
 
+        return {"message": "User created successfully", "properties": data, "status_code" : 200}
     except Exception as e:
         return Response(content=str(e), status_code=status.HTTP_400_BAD_REQUEST)
 
 def update_field(id: uuid, payload: dict, db, token):
     try:
-        print(token)
         token = db.query(Token).filter(Token.token == token).first()
-        print(token.is_active)
         if not token.is_active:
-            return 'Token expire'
+            return Response(content='Token expire', status_code=status.HTTP_400_BAD_REQUEST)
         user = db.query(Users).filter_by(id = id).first()
         print(user)
         if user:
@@ -108,12 +85,12 @@ def update_field(id: uuid, payload: dict, db, token):
             return {
                 "message": "User updated successfully",
                 "properties": update_data,
-                "status code" : 200
+                "status_code" : 200
             }
         return Response(content= 'User not found', status_code = status.HTTP_400_BAD_REQUEST)
     except Exception as e:
         print('ERROR OCCURED :',e)
-        return f'ERROR OCCURED : {e}', 400
+        return Response(content= str(e), status_code=status.HTTP_400_BAD_REQUEST)
 
 def remove_user(id: uuid, db, token):
     try:
@@ -121,7 +98,7 @@ def remove_user(id: uuid, db, token):
         token = db.query(Token).filter(Token.token == token).first()
         print(token.is_active)
         if not token.is_active:
-            return 'Token expire'
+            return Response(content='Token expire', status_code=status.HTTP_400_BAD_REQUEST)
         if not id:
             return Response(content='Provide ID to delete', status_code= status.HTTP_400_BAD_REQUEST)
         
@@ -135,8 +112,8 @@ def remove_user(id: uuid, db, token):
             db.close()
             return {
                 'message' : 'User deleted successfully',
-                'properties' : {'staff_name' : name},
-                'status code': 200 
+                'properties' : {'user_name' : name},
+                'status_code': 200 
             }
         return Response(content='User not found', status_code= status.HTTP_400_BAD_REQUEST)
     except Exception as e:
@@ -157,50 +134,52 @@ def genereate_token(data, db):
             db.refresh(new_token)
             db.close()
             return {'message': 'Token generated successfully','access token': token, 'status_code' :  status.HTTP_200_OK}
-        return 'user not found'
+        return Response(content='User not found', status_code= status.HTTP_400_BAD_REQUEST)
     except Exception as e:
         print('ERROR', e)
+        return Response(content= e, status_code = status.HTTP_400_BAD_REQUEST)
 
 def verify_token(token = Depends(oauth2_scheme),db: Session = Depends(get_db)):
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        # print()
         email = payload['email']
         user = db.query(Users).filter_by(email = email, is_active = True).first()
         credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
         if user:
             return token
         raise credentials_exception 
     except Exception as e:
-        return e
+        return Response(content= e, status_code = status.HTTP_400_BAD_REQUEST)
 
 def check_user(data):
     try:
         if data:
             return verify_token(data)
-        return 'Provide email and id for access token'
+        return Response(content= 'Provide email and id to generate token', status_code = status.HTTP_400_BAD_REQUEST)
     except Exception as e:
-        print("error",e)
+        return Response(content= e, status_code = status.HTTP_400_BAD_REQUEST)
 
 def restrict_user(db, token):
-    print(token)
-    token = db.query(Token).filter(Token.token == token).first()
-    if token:
-        token.is_active = False
-        name = token.email
-        # print(user.is_active)
-        db.commit()
-        db.close()
-        return {
-            'message' : 'Log out successfuly',
-            'properties' : {'user_name' : name},
-            'status code': 200 
-        }
-    print()
-    return token
+    try:
+        print(token)
+        token = db.query(Token).filter(Token.token == token).first()
+        if token:
+            token.is_active = False
+            name = token.email
+            
+            db.commit()
+            db.close()
+            return {
+                'message' : 'Log out successfuly',
+                'properties' : {'user_name' : name},
+                'status code': 200 
+            }
+        return token
+    except Exception as e:
+        return Response(content= e, status_code = status.HTTP_400_BAD_REQUEST)
 
 

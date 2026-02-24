@@ -15,5 +15,3 @@ class Post(Base):
     update_at = Column(DateTime, default = datetime.now(), onupdate= datetime.now())
     is_active = Column(Boolean, default = True)
 
-    # user_id = relationship("Users", back_populates='post_id', cascade='all, delete-orphan')
-    # comment_id = relationship("Comment", back_populates='post_id', cascade='all, delete-orphan')
