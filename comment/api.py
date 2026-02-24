@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from .service import *
 from .serializer import *
 from user.service import verify_token
-
+from sqlalchemy.orm import Session
 comment_route = APIRouter(
     prefix= '/comment',
     tags= ['comment'],

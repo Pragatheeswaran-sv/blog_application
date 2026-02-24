@@ -1,7 +1,6 @@
 from fastapi import APIRouter, HTTPException, Form, File, UploadFile
 from .service import *
 from .serializer import *
-
 from config import *
 
 
@@ -19,7 +18,7 @@ def access_token(data: dict, db: Session = Depends(get_db)):
 def logout(db: Session = Depends(get_db), token: str = Depends(verify_token)):
     return restrict_user(db, token )
 
-@user_route.get('/user_list')
+@user_route.get('/user_list', response_model= User_response)
 def get_users(db: Session = Depends(get_db), token: str = Depends(verify_token)):
     return users_list(db, token)
 
@@ -29,7 +28,7 @@ def new_user(
     email: str = Form(...),
     number: str = Form(...),
     password: str = Form(...),
-    profile: UploadFile = File(None),  # optional file
+    profile: UploadFile = File(None),  
     db: Session = Depends(get_db)
 ):
     return add_user(name, email, number, password, profile, db)

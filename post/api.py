@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from user.service import verify_token
 from .service import *
 from .serializer import *
@@ -6,10 +6,10 @@ from .serializer import *
 post_route = APIRouter(
     prefix= '/post',
     tags= ['post'],
-    responses={404: {"description": "Not found"}}
+    responses={404: {"description": "Not"}}
 )
 
-@post_route.get('/post_list')
+@post_route.get('/post_list', response_model= Post_response)
 def get_post(db: Session = Depends(get_db), token: str = Depends(verify_token)):
     return post_list(db, token)
 
